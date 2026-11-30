@@ -1,0 +1,188 @@
+{
+  "Houston_Exp1_Baseline": {
+    "source": "Houston13",
+    "target": "Houston18",
+    "use_phys_aug": 0,
+    "use_spec_diff": 0,
+    "use_orth_loss": 0,
+    "best_target": {
+      "oa": 60.15,
+      "aa": 55.49,
+      "kappa": 40.18,
+      "tpr": [
+        40.8,
+        63.28,
+        31.63,
+        100.0,
+        62.03,
+        57.42,
+        33.27
+      ],
+      "epoch": 50
+    }
+  },
+  "Houston_Exp2_PhysAug": {
+    "source": "Houston13",
+    "target": "Houston18",
+    "use_phys_aug": 1,
+    "use_spec_diff": 0,
+    "use_orth_loss": 0,
+    "best_target": {
+      "oa": 62.69,
+      "aa": 56.29,
+      "kappa": 40.61,
+      "tpr": [
+        98.15,
+        49.98,
+        1.41,
+        100.0,
+        38.34,
+        79.39,
+        26.72
+      ],
+      "epoch": 40
+    }
+  },
+  "Houston_Exp3_Phys_Diff": {
+    "source": "Houston13",
+    "target": "Houston18",
+    "use_phys_aug": 1,
+    "use_spec_diff": 1,
+    "use_orth_loss": 0,
+    "best_target": {
+      "oa": 63.06,
+      "aa": 56.56,
+      "kappa": 40.7,
+      "tpr": [
+        68.07,
+        52.17,
+        27.73,
+        100.0,
+        27.62,
+        78.94,
+        34.41
+      ],
+      "epoch": 40
+    }
+  },
+  "Houston_Exp4_OursFull": {
+    "source": "Houston13",
+    "target": "Houston18",
+    "use_phys_aug": 1,
+    "use_spec_diff": 1,
+    "use_orth_loss": 1,
+    "best_target": {
+      "oa": 65.78,
+      "aa": 56.92,
+      "kappa": 46.62,
+      "tpr": [
+        21.8,
+        59.96,
+        43.89,
+        100.0,
+        44.42,
+        76.6,
+        51.8
+      ],
+      "epoch": 40
+    }
+  },
+  "Pavia_Baseline": {
+    "source": "paviaU",
+    "target": "paviaC",
+    "use_phys_aug": 0,
+    "use_spec_diff": 0,
+    "use_orth_loss": 0,
+    "best_target": {
+      "oa": 54.87,
+      "aa": 59.43,
+      "kappa": 46.09,
+      "tpr": [
+        65.93,
+        93.33,
+        56.42,
+        0.0,
+        95.14,
+        91.88,
+        13.3
+      ],
+      "epoch": 30
+    }
+  },
+  "Pavia_OursFull": {
+    "source": "paviaU",
+    "target": "paviaC",
+    "use_phys_aug": 1,
+    "use_spec_diff": 1,
+    "use_orth_loss": 1,
+    "best_target": {
+      "oa": 75.9,
+      "aa": 75.4,
+      "kappa": 71.12,
+      "tpr": [
+        80.76,
+        75.32,
+        55.12,
+        73.32,
+        83.97,
+        84.27,
+        75.0
+      ],
+      "epoch": 35
+    }
+  },
+  "HyRANK_Baseline": {
+    "source": "Dioni",
+    "target": "Loukia",
+    "use_phys_aug": 0,
+    "use_spec_diff": 0,
+    "use_orth_loss": 0,
+    "best_target": {
+      "oa": 55.28,
+      "aa": 24.75,
+      "kappa": 41.71,
+      "tpr": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        94.89,
+        54.0,
+        48.12,
+        0.0,
+        100.0,
+        0.0
+      ],
+      "epoch": 35
+    }
+  },
+  "HyRANK_OursFull": {
+    "source": "Dioni",
+    "target": "Loukia",
+    "use_phys_aug": 1,
+    "use_spec_diff": 1,
+    "use_orth_loss": 1,
+    "best_target": {
+      "oa": 58.21,
+      "aa": 32.13,
+      "kappa": 47.17,
+      "tpr": [
+        4.37,
+        0.0,
+        0.47,
+        0.0,
+        1.36,
+        0.0,
+        87.35,
+        60.74,
+        75.94,
+        0.0,
+        100.0,
+        55.34
+      ],
+      "epoch": 39
+    }
+  }
+}

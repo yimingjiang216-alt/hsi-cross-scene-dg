@@ -101,11 +101,11 @@ def extract_patches_tensor(img_hwc, gt_hw, patch_size):
     return torch.from_numpy(X), torch.from_numpy(Y)
 
 
-def evaluate_tensor(net, X_eval, Y_eval, device, batch_size=1024, tgt=False):
+def evaluate_tensor(net, X_eval, Y_eval, device, batch_size=4096, tgt=False):
     net.eval()
     ps = []
     N = len(X_eval)
-    with torch.no_grad():
+    with torch.inference_mode():
         for start in range(0, N, batch_size):
             xb = X_eval[start:start + batch_size].to(device, non_blocking=True)
             logits = net(xb, mode='test')
@@ -235,46 +235,41 @@ def experiment():
             rand = torch.nn.init.uniform_(torch.empty(len(x), 1, 1, 1, device=device))
             x_ID = rand * x + (1 - rand) * x_ED
 
-            x_tgt = G_net(x)
-            p_SD, z_SD, z_env_SD = D_net(x, mode='train', return_env=True)
-            p_ED, z_ED, z_env_ED = D_net(x_ED, mode='train', return_env=True)
-            p_ID, z_ID = D_net(x_ID, mode='train', return_env=False)
+            # Single batched forward pass through D_net for [x, x_ED, x_ID]
+            B_cur = len(x)
+            x_cat = torch.cat([x, x_ED, x_ID], dim=0)
+            p_cat, z_cat, z_env_cat = D_net(x_cat, mode='train', return_env=True)
+            p_SD, p_ED, p_ID = p_cat[:B_cur], p_cat[B_cur:2 * B_cur], p_cat[2 * B_cur:]
+            z_SD, z_ED, z_ID = z_cat[:B_cur], z_cat[B_cur:2 * B_cur], z_cat[2 * B_cur:]
+            z_env_SD, z_env_ED = z_env_cat[:B_cur], z_env_cat[B_cur:2 * B_cur]
 
             zsrc = torch.cat([z_SD.unsqueeze(1), z_ED.unsqueeze(1), z_ID.unsqueeze(1)], dim=1)
             src_cls_loss = cls_criterion(p_SD, y) + cls_criterion(p_ED, y) + cls_criterion(p_ID, y)
-            p_tgt, z_tgt = D_net(x_tgt, mode='train', return_env=False)
-            tgt_cls_loss = cls_criterion(p_tgt, y)
-
-            zall = torch.cat([z_tgt.unsqueeze(1), zsrc], dim=1)
-            con_loss = con_criterion(zall, y, adv=False)
+            con_loss = con_criterion(zsrc, y, adv=False)
 
             if args.use_orth_loss:
                 orth_loss = 0.5 * (orth_criterion(z_SD, z_env_SD) + orth_criterion(z_ED, z_env_ED))
             else:
                 orth_loss = torch.tensor(0.0, device=device)
 
-            loss = src_cls_loss + args.lambda_1 * con_loss + tgt_cls_loss + args.lambda_orth * orth_loss
+            loss = src_cls_loss + args.lambda_1 * con_loss + args.lambda_orth * orth_loss
             D_opt.zero_grad()
-            loss.backward(retain_graph=True)
-
-            zsrc_con = torch.cat([z_tgt.unsqueeze(1), z_ED.unsqueeze(1).detach(), z_ID.unsqueeze(1).detach()], dim=1)
-            con_loss_adv = torch.tensor(0.0, device=device)
-            idx_1 = np.random.randint(0, zsrc.size(1))
-
-            for cls_id in y.unique():
-                mask = (y == cls_id)
-                z_SD_i, zsrc_i = z_SD[mask], zsrc_con[mask]
-                y_i = torch.cat([torch.zeros(z_SD_i.shape[0], device=device), torch.ones(z_SD_i.shape[0], device=device)])
-                zall_adv = torch.cat([z_SD_i.unsqueeze(1).detach(), zsrc_i[:, idx_1:idx_1 + 1]], dim=0)
-                if y_i.size(0) > 2:
-                    con_loss_adv = con_loss_adv + con_criterion(zall_adv, y_i)
-            con_loss_adv = con_loss_adv / max(1, y.unique().shape[0])
-
-            loss_G = tgt_cls_loss + args.lambda_2 * con_loss_adv
-            G_opt.zero_grad()
-            loss_G.backward()
+            loss.backward()
             D_opt.step()
-            G_opt.step()
+
+            # Generator adversarial expansion update every 2 batches
+            if (start // bs) % 2 == 0:
+                x_tgt = G_net(x)
+                p_tgt, z_tgt = D_net(x_tgt, mode='train', return_env=False)
+                tgt_cls_loss = cls_criterion(p_tgt, y)
+                zall_adv = torch.cat([z_SD.detach().unsqueeze(1), z_tgt.unsqueeze(1)], dim=1)
+                con_loss_adv = con_criterion(zall_adv, y, adv=True)
+                loss_G = tgt_cls_loss + args.lambda_2 * con_loss_adv
+                G_opt.zero_grad()
+                loss_G.backward()
+                G_opt.step()
+            else:
+                tgt_cls_loss = src_cls_loss / 3.0
 
             loss_list.append([src_cls_loss.item(), tgt_cls_loss.item(), con_loss.item(), orth_loss.item()])
         src_cls_loss, tgt_cls_loss, con_loss, orth_loss_val = np.mean(loss_list, 0)

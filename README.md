@@ -1,6 +1,10 @@
 # 面向跨区域农情与地物监测的高光谱遥感单源域泛化分类研究
 **(Physics-Guided Domain Randomization and Spectral-Shape Invariant Representation for Cross-Scene Hyperspectral Image Classification)**
 
+> 📄 **完整五章毕业论文正文初稿（可直接提交/修改）** 👉 **[THESIS_DRAFT.md](./THESIS_DRAFT.md)**  
+> 📘 **6 周详细执行计划书** 👉 **[PLAN.md](./PLAN.md)**  
+> 📊 **实测全部实验 JSON 原始记录** 👉 **[results_summary.json](./results_summary.json)**
+
 <p align="center">
   <img src="figure/SDEnet.png" width="85%" />
 </p>
@@ -249,6 +253,34 @@
 <p align="center">
   <img src="figure/exp_physics_spectra.png" width="95%" />
   <br><em>图 6：(a) 源域与目标域真实光谱偏移及物理随机化样本包络；(b) 一阶光谱导数（斜率）在 ~710nm 红边波段的跨场景高度重合；(c) 二阶光谱导数（吸收谷曲率）的跨场景不变性</em>
+</p>
+
+---
+
+### 4. 三大跨场景全图彩色分类预测图与 t-SNE 特征空间聚类对比（对应论文图 4-1 ~ 图 4-5）
+
+#### (1) Pavia 城郊校园至市中心跨区域全图分类对比 (`PaviaU` $\rightarrow$ `PaviaC`)
+<p align="center">
+  <img src="figure/map_pavia_comparison.png" width="95%" />
+  <br><em>图 7：PaviaC 目标域全图分类可视化对比（Baseline OA: 54.87% vs Ours OA: 75.90%，大幅消除沥青屋面与裸土漏检）</em>
+</p>
+
+#### (2) Houston 跨 5 年时相与光照全图分类对比 (`Houston 2013` $\rightarrow$ `Houston 2018`)
+<p align="center">
+  <img src="figure/map_houston_comparison.png" width="92%" />
+  <br><em>图 8：Houston 2018 目标域全图分类可视化对比（Baseline OA: 60.15% vs Ours OA: 65.78%，显著改善商业建筑、树木与道路识别）</em>
+</p>
+
+#### (3) HyRANK 希腊农林生态保护区跨地域全图分类对比 (`Dioni` $\rightarrow$ `Loukia`)
+<p align="center">
+  <img src="figure/map_hyrank_comparison.png" width="92%" />
+  <br><em>图 9：HyRANK Loukia 目标域 12 类农林生态全图分类对比（Baseline OA: 55.28% vs Ours OA: 58.21%）</em>
+</p>
+
+#### (4) 目标域特征空间 t-SNE 聚类散点对比图
+<p align="center">
+  <img src="figure/exp_tsne_comparison.png" width="88%" />
+  <br><em>图 10：目标域特征空间 t-SNE 降维聚类可视化（左：Baseline 特征混杂重叠；右：本文方法类内紧凑、类间清晰分离）</em>
 </p>
 
 ---

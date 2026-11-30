@@ -4,13 +4,13 @@ Physics-Guided Domain Randomization and Spectral-Shape Invariant Representation
 for Cross-Scene Hyperspectral Image Classification (Ours)
 
 Three Core Innovations:
-1. WavelengthPhysicalGenerator (Module 1):
+1. WavelengthPhysicalRandomization (Module 1):
    Simulates solar incidence scaling (alpha) + wavelength-dependent Rayleigh/Mie
-   atmospheric scattering offset (beta * lambda^{-gamma}) + spatial-morphological style randomization.
-2. SpectralShapeDisentangledEncoder (Module 2):
+   atmospheric scattering offset (beta * lambda^{-gamma}) scaled to signal statistics.
+2. SpectralShapeDisentangledDiscriminator (Module 2):
    Extracts 1st- and 2nd-order spectral derivatives (slopes & absorption valley curvatures)
    via `torch.diff` and fuses them with raw reflectance via a 1D Spectral Gating block.
-3. Orthogonal Style-Content Disentanglement (Module 3):
+3. OrthogonalDisentangleLoss (Module 3):
    Explicitly separates domain-invariant material representation (z_inv) and
    domain-variant environmental style representation (z_env) with an orthogonal constraint.
 """
@@ -24,16 +24,15 @@ from .discriminator import MorphNet
 class WavelengthPhysicalRandomization(nn.Module):
     """
     Innovation 1: Wavelength-Aware Physical Domain Randomization
-    X_aug(c) = alpha * X(c) + beta * (lambda_c)^{-gamma} + eps
+    X_aug(c) = alpha * X(c) + beta * sigma_x * (lambda_c)^{-gamma} + eps
     """
-    def __init__(self, num_bands, alpha_range=(0.75, 1.25), beta_range=(-0.15, 0.15), gamma_range=(0.5, 3.0)):
+    def __init__(self, num_bands, alpha_range=(0.85, 1.15), beta_range=(-0.12, 0.12), gamma_range=(0.5, 2.5)):
         super().__init__()
         self.num_bands = num_bands
         self.alpha_range = alpha_range
         self.beta_range = beta_range
         self.gamma_range = gamma_range
-        # Normalized wavelength coordinate in [0.2, 1.0] across C spectral bands
-        lam = torch.linspace(0.2, 1.0, steps=num_bands).view(1, num_bands, 1, 1)
+        lam = torch.linspace(0.25, 1.0, steps=num_bands).view(1, num_bands, 1, 1)
         self.register_buffer('wavelength_coord', lam)
 
     def forward(self, x):
@@ -41,16 +40,17 @@ class WavelengthPhysicalRandomization(nn.Module):
             return x
         B, C, H, W = x.shape
         device = x.device
+        sig_std = x.std(dim=1, keepdim=True).detach() + 1e-5
         # 1. Solar illumination & topographic shadow multiplicative factor alpha
         alpha = torch.empty(B, 1, 1, 1, device=device).uniform_(*self.alpha_range)
         # 2. Atmospheric Rayleigh/Mie scattering power-law exponent gamma and intensity beta
         gamma = torch.empty(B, 1, 1, 1, device=device).uniform_(*self.gamma_range)
         beta = torch.empty(B, 1, 1, 1, device=device).uniform_(*self.beta_range)
         scatter_curve = torch.pow(self.wavelength_coord, -gamma)
-        scatter_curve = scatter_curve / (scatter_curve.mean(dim=1, keepdim=True) + 1e-6)
+        scatter_curve = (scatter_curve - scatter_curve.mean(dim=1, keepdim=True)) / (scatter_curve.std(dim=1, keepdim=True) + 1e-6)
         # 3. Sensor thermal perturbation
-        eps = torch.randn_like(x) * 0.015
-        x_phys = alpha * x + beta * scatter_curve + eps
+        eps = torch.randn_like(x) * (0.02 * sig_std)
+        x_phys = alpha * x + beta * sig_std * scatter_curve + eps
         return x_phys
 
 
@@ -84,17 +84,12 @@ class PhysicsGuidedGenerator(nn.Module):
         self.spaRandom = SpaRandomization(3, device=device)
 
     def forward(self, x):
-        if self.use_phys_aug:
-            x_in = self.phys_aug(x)
-        else:
-            x_in = x
-
-        x_morph = self.Morphology(x_in)
-        z = torch.randn(len(x_in), self.zdim, device=x_in.device)
+        x_morph = self.Morphology(x)
+        z = torch.randn(len(x), self.zdim, device=x.device)
         x_morph = self.adain2_morph(x_morph, z)
 
-        x_spa = F.relu(self.conv_spa1(x_in))
-        x_spe = F.relu(self.conv_spe1(x_in))
+        x_spa = F.relu(self.conv_spa1(x))
+        x_spe = F.relu(self.conv_spe1(x))
         x_spa, idx_swap = self.spaRandom(x_spa)
         x_spe = self.speRandom(x_spe, idx_swap)
         x_spe = self.conv_spe2(x_spe)
@@ -102,6 +97,8 @@ class PhysicsGuidedGenerator(nn.Module):
 
         out = F.relu(self.conv1(torch.cat((x_spa, x_spe, x_morph), 1)))
         out = torch.sigmoid(self.conv2(out))
+        if self.use_phys_aug:
+            out = self.phys_aug(out)
         return out
 
 
@@ -114,16 +111,14 @@ class SpectralShapeGate(nn.Module):
         super().__init__()
         self.conv1d_1 = nn.Conv1d(1, 8, kernel_size=5, padding=2, bias=False)
         self.conv1d_2 = nn.Conv1d(8, 1, kernel_size=5, padding=2, bias=False)
-        self.norm = nn.LayerNorm(channels)
 
     def forward(self, x):
-        # x: [B, C, H, W] -> pool spatial -> [B, 1, C]
         B, C, H, W = x.shape
         s = x.mean(dim=(-2, -1)).unsqueeze(1)  # [B, 1, C]
-        s = F.gelu(self.conv1d_1(s))
+        s = F.relu(self.conv1d_1(s), inplace=True)
         s = self.conv1d_2(s).squeeze(1)        # [B, C]
-        gate = torch.sigmoid(self.norm(s)).view(B, C, 1, 1)
-        return x * gate
+        gate = torch.sigmoid(s).view(B, C, 1, 1)
+        return x * (0.5 + gate)
 
 
 class SpectralShapeDisentangledDiscriminator(nn.Module):
@@ -146,14 +141,9 @@ class SpectralShapeDisentangledDiscriminator(nn.Module):
 
         # Innovation 2: Spectral Derivative (Slope & Curvature) Shape Stream
         if self.use_spec_diff:
-            # 1st derivative has (C-1) channels, padded to C; 2nd derivative padded to C
             self.shape_gate = SpectralShapeGate(inchannel)
             self.diff_conv1 = nn.Conv2d(inchannel * 2, 64, kernel_size=3, stride=1, padding=0)
-            self.fusion_gate = nn.Sequential(
-                nn.Conv2d(128, 64, kernel_size=1),
-                nn.BatchNorm2d(64),
-                nn.SiLU(inplace=True),
-            )
+            self.diff_scale = nn.Parameter(torch.tensor(0.25))
 
         self.conv2 = nn.Conv2d(64, 128, kernel_size=3, stride=1, padding=0)
         self.relu2 = nn.ReLU(inplace=True)
@@ -164,12 +154,13 @@ class SpectralShapeDisentangledDiscriminator(nn.Module):
 
         # Task classification head (driven solely by invariant representation)
         self.cls_head_src = nn.Linear(dim, num_classes)
+        self.p_mu = nn.Linear(dim, outchannel, nn.LeakyReLU())
         # Invariant material representation head z_inv
-        self.pro_head = nn.Linear(dim, outchannel)
+        self.pro_head = nn.Linear(dim, outchannel, nn.ReLU())
         # Innovation 3: Environmental style representation head z_env (for orthogonal disentanglement)
         self.env_head = nn.Sequential(
             nn.Linear(dim, dim // 2),
-            nn.SiLU(inplace=True),
+            nn.ReLU(inplace=True),
             nn.Linear(dim // 2, outchannel),
         )
 
@@ -197,7 +188,7 @@ class SpectralShapeDisentangledDiscriminator(nn.Module):
         if self.use_spec_diff:
             x_diff = self._compute_spectral_derivatives(x)
             feat_diff = F.relu(self.diff_conv1(x_diff), inplace=True)
-            out1 = self.mp(self.fusion_gate(torch.cat([feat_raw, feat_diff], dim=1)) + feat_raw)
+            out1 = self.mp(feat_raw + self.diff_scale * feat_diff)
         else:
             out1 = self.mp(feat_raw)
 
@@ -227,6 +218,5 @@ class OrthogonalDisentangleLoss(nn.Module):
         super().__init__()
 
     def forward(self, z_inv, z_env):
-        # Both z_inv and z_env are L2-normalized: [B, D]
         cos_sim = torch.sum(z_inv * z_env, dim=-1).abs()
         return cos_sim.mean()

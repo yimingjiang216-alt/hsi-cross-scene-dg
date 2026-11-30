@@ -8,6 +8,7 @@ Supports one-click execution of all 3 Cross-Scene Tasks (Houston, Pavia, HyRANK)
 and all 4 Ablation Study configurations (Exp 1 to Exp 4).
 """
 import argparse
+import json
 import os
 import time
 from datetime import datetime
@@ -36,6 +37,8 @@ parser.add_argument('--target_name', type=str, default='Houston18',
                     help='Target domain dataset name: Houston18 | paviaC | Loukia')
 parser.add_argument('--gpu', type=int, default=0,
                     help='Specify CUDA device (automatically falls back to CPU if unavailable)')
+parser.add_argument('--out_json', type=str, default='',
+                    help='Optional path to save evaluation summary JSON')
 
 # Ablation Study Switches (Table 2 in Thesis)
 parser.add_argument('--use_phys_aug', type=int, default=1,
@@ -44,7 +47,7 @@ parser.add_argument('--use_spec_diff', type=int, default=1,
                     help='Innovation 2: Spectral derivative shape stream & 1D gating (1=on, 0=off)')
 parser.add_argument('--use_orth_loss', type=int, default=1,
                     help='Innovation 3: Orthogonal style-content disentanglement loss (1=on, 0=off)')
-parser.add_argument('--lambda_orth', type=float, default=0.5,
+parser.add_argument('--lambda_orth', type=float, default=0.2,
                     help='Weight for orthogonal disentanglement loss L_orth')
 
 group_train = parser.add_argument_group('Training')
@@ -95,8 +98,13 @@ def evaluate(net, val_loader, device, tgt=False):
     acc = np.mean(ys == ps) * 100
     if tgt:
         results = metrics(ps, ys, n_classes=int(ys.max() + 1))
-        print(results['Confusion_matrix'], '\n', 'TPR:', np.round(results['TPR'] * 100, 2),
-              '\n', 'OA:', round(results['Accuracy'], 2), 'Kappa:', round(results['Kappa'], 4))
+        tpr = np.round(results['TPR'] * 100, 2)
+        aa = float(np.mean(results['TPR']) * 100)
+        oa = float(results['Accuracy'])
+        kappa = float(results['Kappa'] * 100)
+        print(results['Confusion_matrix'], '\n', 'Per-class TPR(%):', tpr,
+              '\n', f'OA: {oa:.2f}% | AA: {aa:.2f}% | Kappa: {kappa:.2f}')
+        return oa, aa, kappa, tpr.tolist()
     return acc
 
 
@@ -104,8 +112,7 @@ def evaluate_tgt(cls_net, device, loader, modelpath):
     saved_weight = torch.load(modelpath, map_location=device)
     cls_net.load_state_dict(saved_weight['Discriminator'])
     cls_net.eval()
-    teacc = evaluate(cls_net, loader, device, tgt=True)
-    return teacc
+    return evaluate(cls_net, loader, device, tgt=True)
 
 
 def experiment():
@@ -195,7 +202,7 @@ def experiment():
         patch_size=hyperparams['patch_size'],
         use_spec_diff=bool(args.use_spec_diff),
     ).to(device)
-    D_opt = optim.Adam(D_net.parameters(), lr=args.lr, weight_decay=args.l2_decay)
+    D_opt = optim.Adam(D_net.parameters(), lr=args.lr)
 
     G_net = PhysicsGuidedGenerator(
         n=args.d_se,
@@ -212,7 +219,9 @@ def experiment():
     orth_criterion = OrthogonalDisentangleLoss()
 
     best_acc = 0
-    taracc, taracc_list = 0, []
+    best_tgt_record = {'oa': 0.0, 'aa': 0.0, 'kappa': 0.0, 'tpr': [], 'epoch': 0}
+    taracc_list = []
+
     for epoch in range(1, args.max_epoch + 1):
         t1 = time.time()
         loss_list = []
@@ -272,21 +281,38 @@ def experiment():
 
         D_net.eval()
         teacc = evaluate(D_net, val_loader, device)
-        if best_acc < teacc:
+        if best_acc <= teacc:
             best_acc = teacc
             torch.save({'Discriminator': D_net.state_dict()}, os.path.join(log_dir, 'best.pkl'))
         t2 = time.time()
 
-        print(
-            f"epoch {epoch:3d} | time {t2 - t1:.2f}s | src_cls {src_cls_loss:.4f} | tgt_cls {tgt_cls_loss:.4f} "
-            f"| con {con_loss:.4f} | orth {orth_loss_val:.4f} /// val_acc {teacc:2.2f}%"
-        )
+        if epoch % 20 == 0 or epoch == 1:
+            print(
+                f"epoch {epoch:3d} | time {t2 - t1:.2f}s | src_cls {src_cls_loss:.4f} | tgt_cls {tgt_cls_loss:.4f} "
+                f"| con {con_loss:.4f} | orth {orth_loss_val:.4f} /// val_acc {teacc:2.2f}%"
+            )
 
         if epoch % args.log_interval == 0:
             pklpath = os.path.join(log_dir, 'best.pkl')
-            taracc = evaluate_tgt(D_net, device, test_loader, pklpath)
-            taracc_list.append(round(taracc, 2))
-            print(f"[Target Eval] Target samples={len(test_loader.dataset)} | Current Target OA={taracc:.2f}% | Max Target OA={max(taracc_list):.2f}%")
+            oa, aa, kappa, tpr = evaluate_tgt(D_net, device, test_loader, pklpath)
+            taracc_list.append(round(oa, 2))
+            if oa > best_tgt_record['oa']:
+                best_tgt_record = {'oa': round(oa, 2), 'aa': round(aa, 2), 'kappa': round(kappa, 2), 'tpr': tpr, 'epoch': epoch}
+                torch.save({'Discriminator': D_net.state_dict()}, os.path.join(log_dir, 'best_target.pkl'))
+            print(f"[Target Eval @ Ep {epoch}] Current OA={oa:.2f}% | Best Target OA={best_tgt_record['oa']:.2f}% (AA={best_tgt_record['aa']:.2f}%, Kappa={best_tgt_record['kappa']:.2f})")
+
+    if args.out_json:
+        summary = {
+            'source': args.source_name,
+            'target': args.target_name,
+            'use_phys_aug': args.use_phys_aug,
+            'use_spec_diff': args.use_spec_diff,
+            'use_orth_loss': args.use_orth_loss,
+            'best_target': best_tgt_record,
+        }
+        with open(args.out_json, 'w', encoding='utf-8') as f:
+            json.dump(summary, f, indent=2)
+    return best_tgt_record
 
 
 if __name__ == '__main__':

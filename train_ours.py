@@ -164,6 +164,9 @@ def experiment():
     t_ext = time.time()
     X_train_base, Y_train_base = extract_patches_tensor(img_src, train_gt_src, args.patch_size)
     X_val, Y_val = extract_patches_tensor(img_src, val_gt_src, args.patch_size)
+    if len(X_val) > 1000:
+        v_perm = torch.randperm(len(X_val))[:1000]
+        X_val, Y_val = X_val[v_perm], Y_val[v_perm]
     X_test, Y_test = extract_patches_tensor(img_tar, test_gt_tar, args.patch_size)
 
     if tmp < 1 and args.re_ratio > 1:
@@ -275,10 +278,13 @@ def experiment():
         src_cls_loss, tgt_cls_loss, con_loss, orth_loss_val = np.mean(loss_list, 0)
 
         D_net.eval()
-        teacc = evaluate_tensor(D_net, X_val, Y_val, device)
-        if best_acc <= teacc:
-            best_acc = teacc
-            torch.save({'Discriminator': D_net.state_dict()}, os.path.join(log_dir, 'best.pkl'))
+        if epoch % 20 == 0 or epoch == args.max_epoch:
+            teacc = evaluate_tensor(D_net, X_val, Y_val, device)
+            if best_acc <= teacc:
+                best_acc = teacc
+                torch.save({'Discriminator': D_net.state_dict()}, os.path.join(log_dir, 'best.pkl'))
+        else:
+            teacc = best_acc
         t2 = time.time()
 
         if epoch % 20 == 0 or epoch == 1:

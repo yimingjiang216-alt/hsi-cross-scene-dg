@@ -76,23 +76,24 @@ class PhysicsGuidedGenerator(nn.Module):
 
         self.conv_spa1 = nn.Conv2d(imdim, 3, 1, 1)
         self.conv_spa2 = nn.Conv2d(3, n, 1, 1)
-        self.conv_spe1 = nn.Conv2d(imdim, n, imsize[0], 1)
-        self.conv_spe2 = nn.ConvTranspose2d(n, n, imsize[0])
+        self.conv_spe1 = nn.Conv2d(imdim, n, 1, 1)
+        self.conv_spe2 = nn.Conv2d(n, n, 1, 1)
         self.conv1 = nn.Conv2d(n + n + num_morph, n, kernelsize, 1, stride)
         self.conv2 = nn.Conv2d(n, imdim, kernelsize, 1, stride)
         self.speRandom = SpeRandomization(n)
         self.spaRandom = SpaRandomization(3, device=device)
 
     def forward(self, x):
+        B, C, H, W = x.shape
         x_morph = self.Morphology(x)
-        z = torch.randn(len(x), self.zdim, device=x.device)
+        z = torch.randn(B, self.zdim, device=x.device)
         x_morph = self.adain2_morph(x_morph, z)
 
         x_spa = F.relu(self.conv_spa1(x))
-        x_spe = F.relu(self.conv_spe1(x))
+        x_spe = F.relu(self.conv_spe1(x.mean(dim=(-2, -1), keepdim=True)))
         x_spa, idx_swap = self.spaRandom(x_spa)
         x_spe = self.speRandom(x_spe, idx_swap)
-        x_spe = self.conv_spe2(x_spe)
+        x_spe = self.conv_spe2(x_spe).expand(B, -1, H, W)
         x_spa = self.conv_spa2(x_spa)
 
         out = F.relu(self.conv1(torch.cat((x_spa, x_spe, x_morph), 1)))

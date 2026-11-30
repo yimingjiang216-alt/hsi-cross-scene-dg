@@ -1,6 +1,6 @@
-# 面向跨区域农情与地物监测的高光谱遥感单源域泛化分类研究
+# 面向跨场景高光谱遥感分类的单源域泛化方法研究
 
-**Physics-Guided Domain Randomization and Spectral-Shape Invariant Representation for Cross-Scene Hyperspectral Image Classification**
+**Single-Source Domain Generalization for Cross-Scene Hyperspectral Image Classification**
 
 * 毕业论文五章正文初稿：[THESIS_DRAFT.md](./THESIS_DRAFT.md)
 * 六周执行计划与进度安排：[PLAN.md](./PLAN.md)

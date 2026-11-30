@@ -166,11 +166,11 @@ class SpectralShapeDisentangledDiscriminator(nn.Module):
         )
 
     def _compute_spectral_derivatives(self, x):
-        # First-order spectral derivative (slope): dX/d(lambda)
-        dx1 = torch.diff(x, n=1, dim=1)
+        # First-order spectral derivative (slope): dX/d(lambda), scaled by constant 5.0
+        dx1 = torch.diff(x, n=1, dim=1) * 5.0
         dx1 = F.pad(dx1, (0, 0, 0, 0, 0, 1), mode='replicate')
-        # Second-order spectral derivative (absorption peak/valley curvature): d^2X/d(lambda)^2
-        dx2 = torch.diff(x, n=2, dim=1)
+        # Second-order spectral derivative (absorption peak/valley curvature): d^2X/d(lambda)^2, scaled by 10.0
+        dx2 = torch.diff(x, n=2, dim=1) * 10.0
         dx2 = F.pad(dx2, (0, 0, 0, 0, 1, 1), mode='replicate')
         return torch.cat([self.shape_gate(dx1), dx2], dim=1)
 

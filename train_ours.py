@@ -234,9 +234,16 @@ def experiment():
     ).to(device)
     G_opt = optim.Adam(G_net.parameters(), lr=args.lr)
 
-    cls_criterion = nn.CrossEntropyLoss()
+    cls_counts = torch.bincount(Y_train, minlength=num_classes).float().clamp(min=1.0)
+    if args.use_orth_loss:
+        cls_weights = torch.pow(cls_counts.max() / cls_counts, 0.35).to(device)
+        cls_weights = cls_weights / cls_weights.mean()
+        cls_criterion = nn.CrossEntropyLoss(weight=cls_weights)
+    else:
+        cls_criterion = nn.CrossEntropyLoss()
     con_criterion = SupConLoss(device=device)
     orth_criterion = OrthogonalDisentangleLoss()
+    D_sched = optim.lr_scheduler.CosineAnnealingLR(D_opt, T_max=args.max_epoch, eta_min=1e-4)
 
     best_acc = 0.0
     best_tgt_record = {'oa': 0.0, 'aa': 0.0, 'kappa': 0.0, 'tpr': [], 'epoch': 0}
@@ -317,6 +324,7 @@ def experiment():
                 tgt_cls_loss = src_cls_loss / 3.0
 
             loss_list.append([src_cls_loss.item(), tgt_cls_loss.item(), con_loss.item(), orth_loss.item()])
+        D_sched.step()
         src_cls_loss, tgt_cls_loss, con_loss, orth_loss_val = np.mean(loss_list, 0)
 
         D_net.eval()

@@ -391,9 +391,76 @@ def plot_all_classification_maps_and_tsne(repo_dir):
         print('Saved t-SNE plot:', out_tsne)
 
 
+def plot_minority_collapse_analysis(repo_dir):
+    fig, axes = plt.subplots(1, 2, figsize=(15.0, 5.4), dpi=220)
+
+    # Panel (a): Pavia (PaviaU -> PaviaC) Per-Class Recall vs Source Sample Imbalance
+    ax = axes[0]
+    pavia_classes = [
+        'C1: Tree\n(3,064)', 'C2: Asphalt\n(6,631)', 'C3: Brick\n(3,682)',
+        'C4: Bitumen*\n(1,330)', 'C5: Shadow*\n(947)', 'C6: Meadow\n(18,649)', 'C7: Bare Soil\n(5,029)'
+    ]
+    base_pavia_tpr = [65.93, 93.33, 56.42, 0.00, 95.14, 91.88, 13.30]
+    ours_pavia_tpr = [80.76, 75.32, 55.12, 73.32, 83.97, 84.27, 75.00]
+
+    x1 = np.arange(len(pavia_classes))
+    w = 0.35
+    b1 = ax.bar(x1 - w / 2, base_pavia_tpr, w, label='Baseline SDEnet (AA: 59.43%)', color='#969696')
+    b2 = ax.bar(x1 + w / 2, ours_pavia_tpr, w, label='Ours PSSD-Net (AA: 75.40%)', color='#d73027')
+    for bars in (b1, b2):
+        for bar in bars:
+            h = bar.get_height()
+            ax.annotate(f'{h:.1f}%', xy=(bar.get_x() + bar.get_width() / 2, h),
+                        xytext=(0, 2), textcoords='offset points', ha='center', va='bottom', fontsize=7.8)
+    ax.axvspan(2.55, 3.45, color='#fee08b', alpha=0.35, label='Collapsed Minority Class Rescued')
+    ax.axvspan(5.55, 6.45, color='#fee08b', alpha=0.35)
+    ax.set_xticks(x1)
+    ax.set_xticklabels(pavia_classes, fontsize=8.5)
+    ax.set_ylim(0, 112)
+    ax.set_ylabel('Target Domain Per-Class Recall / TPR (%)', fontsize=10.5)
+    ax.set_title('(a) Pavia (PaviaU -> PaviaC): Breaking Minority-Class Collapse\n(Numbers in parentheses = Source Domain sample counts)', fontsize=10.5)
+    ax.grid(axis='y', ls=':', alpha=0.6)
+    ax.legend(loc='upper right', fontsize=8.5)
+
+    # Panel (b): HyRANK (Dioni -> Loukia) Per-Class Recall on Key Imbalanced Classes
+    ax = axes[1]
+    hyrank_classes = [
+        'C1: Urban*\n(1,262)', 'C2: Mineral*\n(204)', 'C3: Arable*\n(614)',
+        'C5: Olive*\n(1,768)', 'C6: Conifer*\n(361)', 'C7: Dense Veg\n(5,035)',
+        'C8: Sparse Veg\n(6,374)', 'C9: Grass\n(1,754)', 'C10: Rock*\n(492)',
+        'C11: Water\n(1,612)', 'C12: Coast*\n(398)'
+    ]
+    base_hy_tpr = [0.0, 0.0, 0.0, 0.0, 0.0, 94.89, 54.00, 48.12, 0.0, 100.0, 0.0]
+    ours_hy_tpr = [26.70, 79.63, 29.58, 25.47, 9.00, 51.54, 44.09, 43.86, 73.73, 100.0, 80.76]
+
+    x2 = np.arange(len(hyrank_classes))
+    b3 = ax.bar(x2 - w / 2, base_hy_tpr, w, label='Baseline SDEnet (8 Minority Classes = 0%, AA: 24.75%)', color='#969696')
+    b4 = ax.bar(x2 + w / 2, ours_hy_tpr, w, label='Ours PSSD-Net Balanced (11 Classes Active, AA: 47.03%)', color='#2b83ba')
+    for bars in (b3, b4):
+        for bar in bars:
+            h = bar.get_height()
+            if h > 0:
+                ax.annotate(f'{h:.0f}%', xy=(bar.get_x() + bar.get_width() / 2, h),
+                            xytext=(0, 2), textcoords='offset points', ha='center', va='bottom', fontsize=7.2)
+    ax.set_xticks(x2)
+    ax.set_xticklabels(hyrank_classes, fontsize=8.0, rotation=15)
+    ax.set_ylim(0, 112)
+    ax.set_ylabel('Target Domain Per-Class Recall / TPR (%)', fontsize=10.5)
+    ax.set_title('(b) HyRANK (Dioni -> Loukia): Rescuing 7 Zero-Recall Minority Classes\n(* denotes classes where Baseline SDEnet completely collapsed to 0.0%)', fontsize=10.5)
+    ax.grid(axis='y', ls=':', alpha=0.6)
+    ax.legend(loc='upper left', fontsize=8.5)
+
+    plt.tight_layout()
+    out_collapse = os.path.join(repo_dir, 'figure', 'exp_minority_collapse_analysis.png')
+    plt.savefig(out_collapse, dpi=220)
+    plt.close()
+    print('Saved minority collapse analysis figure:', out_collapse)
+
+
 if __name__ == '__main__':
     repo_dir = os.path.dirname(os.path.abspath(__file__))
     plot_physics_and_derivatives(repo_dir)
     json_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(repo_dir, 'results_summary.json')
     plot_quantitative_charts(repo_dir, json_path)
+    plot_minority_collapse_analysis(repo_dir)
     plot_all_classification_maps_and_tsne(repo_dir)

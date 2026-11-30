@@ -45,6 +45,14 @@ DATASETS_CONFIG = {
             'img': 'Loukia.mat',
             'gt': 'Loukia_gt_out68.mat',
             },
+        'LongKou_src': {
+            'img': 'LongKou_src.mat',
+            'gt': 'LongKou_src_gt.mat',
+            },
+        'LongKou_tar': {
+            'img': 'LongKou_tar.mat',
+            'gt': 'LongKou_tar_gt.mat',
+            },
     }
 
 try:
@@ -186,6 +194,18 @@ def get_dataset(dataset_name, target_folder="./", datasets=DATASETS_CONFIG):
             "Fruit Trees", "Olive Groves", "Coniferous Forest",
             "Dense Sclerophyllous Vegetation", "Sparce Sclerophyllous Vegetation",
             "Sparcely Vegetated Areas", "Rocks and Sand", "Water", "Coastal Water"
+        ]
+        ignored_labels = [0]
+
+    elif dataset_name in ('LongKou_src', 'LongKou_tar'):
+        img = np.asarray(open_file(os.path.join(folder, f'{dataset_name}.mat'))['ori_data'])
+        gt = np.asarray(open_file(os.path.join(folder, f'{dataset_name}_gt.mat'))['map'])
+        if img.shape[:2] != gt.shape[:2]:
+            img = img.transpose(1, 2, 0)
+        rgb_bands = [40, 23, 8]
+        label_values = [
+            "Corn", "Cotton", "Sesame", "Broad-leaf soybean",
+            "Narrow-leaf soybean", "Rice", "Water", "Roads and houses", "Mixed weed"
         ]
         ignored_labels = [0]
     else:

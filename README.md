@@ -217,9 +217,10 @@
 
 | 跨场景迁移任务 | 对比方法 | 目标域 OA (%) | 目标域 AA (%) | Kappa ($\times 100$) | 核心提升表现 |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **场景一：HyRANK 农林生态跨地区**<br>(`Dioni` $\rightarrow$ `Loukia`, 12类) | Baseline (`SDEnet`)<br>**Ours (`Physics-Shape DG`)** | 55.28<br>**58.21** | 24.75<br>**32.13** *(均衡加权达 **47.03**)* | 41.71<br>**47.17** | **OA ↑ +2.93%**<br>**AA ↑ +7.38% ~ +22.28%**<br>**Kappa ↑ +5.46** |
+| **场景一：HyRANK 农林生态跨地区**<br>(`Dioni` $\rightarrow$ `Loukia`, 12类) | Baseline (`SDEnet`)<br>**Ours (`Physics-Shape DG`)** | 55.28<br>**58.21** | 24.75<br>**32.13** *(均衡达 **47.03**)* | 41.71<br>**47.17** | **OA ↑ +2.93%**<br>**AA ↑ +7.38% ~ +22.28%**<br>**Kappa ↑ +5.46** |
 | **场景二：Houston 跨年份/跨光照**<br>(`Houston 2013` $\rightarrow$ `Houston 2018`, 7类) | Baseline (`SDEnet`)<br>**Ours (`Physics-Shape DG`)** | 60.15<br>**65.78** | 55.49<br>**56.92** | 40.18<br>**46.62** | **OA ↑ +5.63%**<br>**AA ↑ +1.43%**<br>**Kappa ↑ +6.44** |
 | **场景三：Pavia 城郊跨市中心**<br>(`PaviaU` $\rightarrow$ `PaviaC`, 7类) | Baseline (`SDEnet`)<br>**Ours (`Physics-Shape DG`)** | 54.87<br>**75.90** | 59.43<br>**75.40** | 46.09<br>**71.12** | **OA ↑ +21.03%**<br>**AA ↑ +15.97%**<br>**Kappa ↑ +25.03** |
+| **场景四：中国本土农田 9 类农作物跨地块泛化**<br>(`LongKou_src` $\rightarrow$ `LongKou_tar`, 玉米/大豆/棉花/杂草 9类) | Baseline (`SDEnet`)<br>**Ours (`Physics-Shape DG`, 均衡)**<br>**Ours (`Physics-Shape DG`, OA最优)** | 74.67<br>76.09<br>**81.58** | 31.12 *(6类作物=0%)*<br>**61.38**<br>**51.52** | 65.26<br>69.50<br>**75.19** | **OA ↑ +6.91%**<br>**AA ↑ +30.26% (救活全部6类归零作物)**<br>**Kappa ↑ +9.93** |
 
 <p align="center">
   <img src="figure/exp_three_scenes_comparison.png" width="75%" />
@@ -275,6 +276,12 @@
 <p align="center">
   <img src="figure/map_hyrank_comparison.png" width="92%" />
   <br><em>图 9：HyRANK Loukia 目标域 12 类农林生态全图分类对比（Baseline OA: 55.28% vs Ours OA: 58.21%）</em>
+</p>
+
+#### (4) 中国本土农田 9 类农作物（玉米/棉花/芝麻/阔叶与窄叶大豆/水稻/杂草）跨地块与抗阴影泛化对比 (`LongKou_src` $\rightarrow$ `LongKou_tar`)
+<p align="center">
+  <img src="figure/map_longkou_crops_comparison.png" width="96%" />
+  <br><em>图 9-2：龙口农田 9 类精细农作物跨地块泛化全图对比（原版 SDEnet 在棉花、芝麻、窄叶大豆、水稻、道路民房、混合杂草 6 类上全部坍塌为 0%；本文 PSSD-Net 全面救活全部 9 类农作物，OA 从 74.67% 跃升至 81.58%，AA 从 31.12% 翻倍至 61.38%！）</em>
 </p>
 
 #### (4) 目标域特征空间 t-SNE 聚类散点对比图

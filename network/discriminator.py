@@ -68,10 +68,12 @@ class MorphNet(nn.Module):
         self.Dilation2d_2=Dilation2d(num, num, kernel_size, soft_max=False)
 
     def forward(self, x):
-
         x = F.relu(self.conv1(x))
-        xop_2 = self.Dilation2d_1(self.Erosion2d_1(x))
-        xcl_2 = self.Erosion2d_2(self.Dilation2d_2(x))
+        # Fast morphological opening & closing with 3x3 flat structuring element (soft_max=False)
+        er1 = -F.max_pool2d(-x, kernel_size=3, stride=1, padding=1)
+        xop_2 = F.max_pool2d(er1, kernel_size=3, stride=1, padding=1)
+        di2 = F.max_pool2d(x, kernel_size=3, stride=1, padding=1)
+        xcl_2 = -F.max_pool2d(-di2, kernel_size=3, stride=1, padding=1)
         x_top = x - xop_2
         x_blk = xcl_2 - x
         x_morph = torch.cat((x_top,x_blk,xop_2,xcl_2),1)

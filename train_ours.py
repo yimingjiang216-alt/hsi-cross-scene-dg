@@ -168,7 +168,8 @@ def experiment():
             val_gt_src_con = np.concatenate((val_gt_src_con, val_gt_src))
 
     hyperparams_train = hyperparams.copy()
-    hyperparams_train['radiation_augmentation'] = False  # Vectorized on GPU in training loop for 10x speedup
+    hyperparams_train['flip_augmentation'] = False       # Vectorized on batch in training loop
+    hyperparams_train['radiation_augmentation'] = False  # Vectorized on batch in training loop
     hyperparams_eval = hyperparams.copy()
     hyperparams_eval['flip_augmentation'] = False
     hyperparams_eval['radiation_augmentation'] = False
@@ -185,7 +186,7 @@ def experiment():
         generator=g,
         shuffle=True,
     )
-    val_dataset = HyperX(img_src_con, val_gt_src_con, **hyperparams_eval)
+    val_dataset = HyperX(img_src, val_gt_src, **hyperparams_eval)
     val_loader = data.DataLoader(
         val_dataset,
         pin_memory=torch.cuda.is_available(),
@@ -236,6 +237,11 @@ def experiment():
         for i, (x, y) in enumerate(train_loader):
             x, y = x.to(device), y.to(device)
             y = y - 1
+            if args.flip_augmentation and np.random.random() < 0.5:
+                if np.random.random() > 0.5:
+                    x = torch.flip(x, dims=[-1])
+                if np.random.random() > 0.5:
+                    x = torch.flip(x, dims=[-2])
             if args.radiation_augmentation:
                 rad_mask = (torch.rand(len(x), 1, 1, 1, device=device) < 0.5).float()
                 rad_alpha = torch.empty(len(x), 1, 1, 1, device=device).uniform_(0.9, 1.1)
@@ -291,10 +297,13 @@ def experiment():
         src_cls_loss, tgt_cls_loss, con_loss, orth_loss_val = np.mean(loss_list, 0)
 
         D_net.eval()
-        teacc = evaluate(D_net, val_loader, device)
-        if best_acc <= teacc:
-            best_acc = teacc
-            torch.save({'Discriminator': D_net.state_dict()}, os.path.join(log_dir, 'best.pkl'))
+        if epoch % 10 == 0 or epoch % args.log_interval == 0 or epoch == args.max_epoch:
+            teacc = evaluate(D_net, val_loader, device)
+            if best_acc <= teacc:
+                best_acc = teacc
+                torch.save({'Discriminator': D_net.state_dict()}, os.path.join(log_dir, 'best.pkl'))
+        else:
+            teacc = best_acc
         t2 = time.time()
 
         if epoch % 20 == 0 or epoch == 1:

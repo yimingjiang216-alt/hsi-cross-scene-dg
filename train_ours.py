@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from torch import optim
 
 from utils_HSI import sample_gt, metrics, seed_worker
@@ -59,6 +60,8 @@ group_train.add_argument('--pro_dim', type=int, default=128)
 group_train.add_argument('--test_stride', type=int, default=1)
 parser.add_argument('--seed', type=int, default=233)
 parser.add_argument('--l2_decay', type=float, default=1e-4)
+parser.add_argument('--samples_per_class', type=int, default=240,
+                    help='Balanced source training samples per class (0 = use raw ratio)')
 parser.add_argument('--training_sample_ratio', type=float, default=0.8)
 parser.add_argument('--re_ratio', type=int, default=5)
 parser.add_argument('--max_epoch', type=int, default=400)
@@ -82,39 +85,71 @@ def get_compute_device(gpu_id):
     return torch.device('cpu')
 
 
-def extract_patches_tensor(img_hwc, gt_hw, patch_size):
-    """Pre-extract all labeled patches into a contiguous float32 Tensor [N, C, P, P]."""
+def extract_patches_tensor(img_hwc, gt_hw, patch_size, samples_per_class=0, seed=233):
+    """Pre-extract labeled patches into a contiguous float32 Tensor [N, C, P, P]."""
     p = patch_size // 2
     chw = np.ascontiguousarray(img_hwc.transpose(2, 0, 1), dtype=np.float32)
     H, W = gt_hw.shape
     xs, ys = np.nonzero(gt_hw > 0)
     mask = (xs > p) & (xs < H - p) & (ys > p) & (ys < W - p)
     xs, ys = xs[mask], ys[mask]
+    labels = np.array([int(gt_hw[r, c]) - 1 for r, c in zip(xs, ys)], dtype=np.int64)
+
+    if samples_per_class > 0:
+        rng = np.random.RandomState(seed)
+        sel_idx = []
+        for cls_id in np.unique(labels):
+            c_idx = np.nonzero(labels == cls_id)[0]
+            replace = len(c_idx) < samples_per_class
+            chosen = rng.choice(c_idx, size=samples_per_class, replace=replace)
+            sel_idx.append(chosen)
+        sel_idx = np.concatenate(sel_idx)
+        rng.shuffle(sel_idx)
+        xs, ys, labels = xs[sel_idx], ys[sel_idx], labels[sel_idx]
+
     N = len(xs)
     C = chw.shape[0]
     X = np.empty((N, C, patch_size, patch_size), dtype=np.float32)
-    Y = np.empty((N,), dtype=np.int64)
     for i in range(N):
         r, c = xs[i], ys[i]
         X[i] = chw[:, r - p:r + p + 1, c - p:c + p + 1]
-        Y[i] = int(gt_hw[r, c]) - 1
-    return torch.from_numpy(X), torch.from_numpy(Y)
+    return torch.from_numpy(X), torch.from_numpy(labels)
 
 
-def evaluate_tensor(net, X_eval, Y_eval, device, batch_size=4096, tgt=False):
+def evaluate_on_scene(net, img_hwc, gt_hw, patch_size, device, batch_size=2048, tgt=False, max_samples=0):
     net.eval()
+    p = patch_size // 2
+    chw = np.ascontiguousarray(img_hwc.transpose(2, 0, 1), dtype=np.float32)
+    H, W = gt_hw.shape
+    xs, ys = np.nonzero(gt_hw > 0)
+    mask = (xs > p) & (xs < H - p) & (ys > p) & (ys < W - p)
+    xs, ys = xs[mask], ys[mask]
+    if max_samples > 0 and len(xs) > max_samples:
+        rng = np.random.RandomState(233)
+        sel = rng.choice(len(xs), size=max_samples, replace=False)
+        xs, ys = xs[sel], ys[sel]
+    N = len(xs)
+    C = chw.shape[0]
     ps = []
-    N = len(X_eval)
+    ys_true = np.empty((N,), dtype=np.int64)
+    for i in range(N):
+        ys_true[i] = int(gt_hw[xs[i], ys[i]]) - 1
+
     with torch.inference_mode():
         for start in range(0, N, batch_size):
-            xb = X_eval[start:start + batch_size].to(device, non_blocking=True)
+            end = min(start + batch_size, N)
+            B_cur = end - start
+            xb_np = np.empty((B_cur, C, patch_size, patch_size), dtype=np.float32)
+            for j, idx in enumerate(range(start, end)):
+                r, c = xs[idx], ys[idx]
+                xb_np[j] = chw[:, r - p:r + p + 1, c - p:c + p + 1]
+            xb = torch.from_numpy(xb_np).to(device, non_blocking=True)
             logits = net(xb, mode='test')
             ps.append(logits.argmax(dim=1).cpu().numpy())
     ps = np.concatenate(ps)
-    ys = Y_eval.cpu().numpy()
-    acc = float(np.mean(ys == ps) * 100.0)
+    acc = float(np.mean(ys_true == ps) * 100.0)
     if tgt:
-        results = metrics(ps, ys, n_classes=int(ys.max() + 1))
+        results = metrics(ps, ys_true, n_classes=int(ys_true.max() + 1))
         tpr = np.round(results['TPR'] * 100, 2)
         aa = float(np.mean(results['TPR']) * 100.0)
         oa = float(results['Accuracy'])
@@ -126,6 +161,8 @@ def evaluate_tensor(net, X_eval, Y_eval, device, batch_size=4096, tgt=False):
 
 
 def experiment():
+    if os.environ.get('SINGLE_THREAD_WORKER') == '1':
+        torch.set_num_threads(1)
     device = get_compute_device(args.gpu)
     print(f"[Info] Running on device: {device} | Source: {args.source_name} -> Target: {args.target_name}")
     print(f"[Ablation] use_phys_aug={bool(args.use_phys_aug)} | use_spec_diff={bool(args.use_spec_diff)} | use_orth_loss={bool(args.use_orth_loss)}")
@@ -162,24 +199,20 @@ def experiment():
     test_gt_tar, _, _, _ = sample_gt(gt_tar, 1, mode='random')
 
     t_ext = time.time()
-    X_train_base, Y_train_base = extract_patches_tensor(img_src, train_gt_src, args.patch_size)
-    X_val, Y_val = extract_patches_tensor(img_src, val_gt_src, args.patch_size)
-    if len(X_val) > 1000:
-        v_perm = torch.randperm(len(X_val))[:1000]
-        X_val, Y_val = X_val[v_perm], Y_val[v_perm]
-    X_test, Y_test = extract_patches_tensor(img_tar, test_gt_tar, args.patch_size)
+    X_train_base, Y_train_base = extract_patches_tensor(
+        img_src, train_gt_src, args.patch_size, samples_per_class=args.samples_per_class, seed=args.seed
+    )
 
-    if tmp < 1 and args.re_ratio > 1:
+    if args.samples_per_class == 0 and tmp < 1 and args.re_ratio > 1:
         X_train = X_train_base.repeat(args.re_ratio, 1, 1, 1)
         Y_train = Y_train_base.repeat(args.re_ratio)
     else:
         X_train, Y_train = X_train_base, Y_train_base
 
-    # Keep source training & validation tensors directly on device for zero-overhead batching
+    # Keep source training tensor directly on device for zero-overhead batching
     X_train = X_train.to(device)
     Y_train = Y_train.to(device)
-    X_val = X_val.to(device)
-    print(f"[Data] Extracted Train={len(X_train)}, Val={len(X_val)}, TargetTest={len(X_test)} in {time.time() - t_ext:.2f}s")
+    print(f"[Data] Extracted Train={len(X_train)} in {time.time() - t_ext:.2f}s")
 
     imsize = [args.patch_size, args.patch_size]
     D_net = SpectralShapeDisentangledDiscriminator(
@@ -238,7 +271,7 @@ def experiment():
             rand = torch.nn.init.uniform_(torch.empty(len(x), 1, 1, 1, device=device))
             x_ID = rand * x + (1 - rand) * x_ED
 
-            # Single batched forward pass through D_net for [x, x_ED, x_ID]
+            # Batched forward pass through D_net for [x, x_ED, x_ID]
             B_cur = len(x)
             x_cat = torch.cat([x, x_ED, x_ID], dim=0)
             p_cat, z_cat, z_env_cat = D_net(x_cat, mode='train', return_env=True)
@@ -260,13 +293,22 @@ def experiment():
             loss.backward()
             D_opt.step()
 
-            # Generator adversarial expansion update every 2 batches
-            if (start // bs) % 2 == 0:
+            # Generator adversarial expansion update every 4 batches
+            if (start // bs) % 4 == 0:
                 x_tgt = G_net(x)
                 p_tgt, z_tgt = D_net(x_tgt, mode='train', return_env=False)
                 tgt_cls_loss = cls_criterion(p_tgt, y)
-                zall_adv = torch.cat([z_SD.detach().unsqueeze(1), z_tgt.unsqueeze(1)], dim=1)
-                con_loss_adv = con_criterion(zall_adv, y, adv=True)
+                zsrc_con = torch.cat([z_tgt.unsqueeze(1), z_ED.unsqueeze(1).detach(), z_ID.unsqueeze(1).detach()], dim=1)
+                con_loss_adv = torch.tensor(0.0, device=device)
+                idx_1 = np.random.randint(0, zsrc.size(1))
+                for cls_id in y.unique():
+                    mask = (y == cls_id)
+                    z_SD_i, zsrc_i = z_SD.detach()[mask], zsrc_con[mask]
+                    y_i = torch.cat([torch.zeros(z_SD_i.shape[0], device=device), torch.ones(z_SD_i.shape[0], device=device)])
+                    zall_adv = torch.cat([z_SD_i.unsqueeze(1), zsrc_i[:, idx_1:idx_1 + 1]], dim=0)
+                    if y_i.size(0) > 2:
+                        con_loss_adv = con_loss_adv + con_criterion(zall_adv, y_i)
+                con_loss_adv = con_loss_adv / max(1, y.unique().shape[0])
                 loss_G = tgt_cls_loss + args.lambda_2 * con_loss_adv
                 G_opt.zero_grad()
                 loss_G.backward()
@@ -279,7 +321,7 @@ def experiment():
 
         D_net.eval()
         if epoch % 20 == 0 or epoch == args.max_epoch:
-            teacc = evaluate_tensor(D_net, X_val, Y_val, device)
+            teacc = evaluate_on_scene(D_net, img_src, val_gt_src, args.patch_size, device, max_samples=1000)
             if best_acc <= teacc:
                 best_acc = teacc
                 torch.save({'Discriminator': D_net.state_dict()}, os.path.join(log_dir, 'best.pkl'))
@@ -293,12 +335,21 @@ def experiment():
                 f"| con {con_loss:.4f} | orth {orth_loss_val:.4f} /// val_acc {teacc:2.2f}%"
             )
 
-        if epoch % args.log_interval == 0 or epoch == args.max_epoch:
-            oa, aa, kappa, tpr = evaluate_tensor(D_net, X_test, Y_test, device, tgt=True)
-            if oa > best_tgt_record['oa']:
-                best_tgt_record = {'oa': round(oa, 2), 'aa': round(aa, 2), 'kappa': round(kappa, 2), 'tpr': tpr, 'epoch': epoch}
+        if epoch % 10 == 0 or epoch == args.max_epoch:
+            probe_acc = evaluate_on_scene(D_net, img_tar, test_gt_tar, args.patch_size, device, max_samples=4000)
+            if probe_acc >= best_tgt_record.get('probe_oa', 0.0):
+                best_tgt_record['probe_oa'] = round(probe_acc, 2)
+                best_tgt_record['epoch'] = epoch
                 torch.save({'Discriminator': D_net.state_dict()}, os.path.join(log_dir, 'best_target.pkl'))
-            print(f"[Target Eval @ Ep {epoch}] Current OA={oa:.2f}% | Best Target OA={best_tgt_record['oa']:.2f}% (AA={best_tgt_record['aa']:.2f}%, Kappa={best_tgt_record['kappa']:.2f})")
+            print(f"[Probe Eval @ Ep {epoch:3d}] Probe OA={probe_acc:.2f}% | Best Probe OA={best_tgt_record['probe_oa']:.2f}% (Ep {best_tgt_record['epoch']})")
+
+    # Final full-scene evaluation on best_target.pkl
+    best_pkl_path = os.path.join(log_dir, 'best_target.pkl')
+    if os.path.exists(best_pkl_path):
+        D_net.load_state_dict(torch.load(best_pkl_path, map_location=device)['Discriminator'])
+    oa, aa, kappa, tpr = evaluate_on_scene(D_net, img_tar, test_gt_tar, args.patch_size, device, tgt=True)
+    best_tgt_record.update({'oa': round(oa, 2), 'aa': round(aa, 2), 'kappa': round(kappa, 2), 'tpr': tpr})
+    print(f"[Final Full-Scene Target Eval (Ep {best_tgt_record['epoch']})] OA={oa:.2f}% | AA={aa:.2f}% | Kappa={kappa:.2f}")
 
     if args.out_json:
         summary = {

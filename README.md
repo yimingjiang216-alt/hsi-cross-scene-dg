@@ -393,7 +393,20 @@ python train_ours.py --data_path ./datasets/Houston/ --source_name Houston13 --t
 
 ---
 
-## 📚 参考文献与致谢 (References)
+## 📚 同赛道开源代表作对比与参考文献 (Related Open-Source Works & References)
 
-* Y. Zhang, W. Li, W. Sun, R. Tao, and Q. Du, *"Single-Source Domain Expansion Network for Cross-Scene Hyperspectral Image Classification,"* **IEEE Transactions on Image Processing (TIP)**, vol. 32, pp. 1498–1512, 2023.
-* Y. Zhang, W. Li, M. Zhang, Y. Qu, R. Tao, and H. Qi, *"Topological Structure and Semantic Information Transfer Network for Cross-Scene Hyperspectral Image Classification,"* **IEEE Transactions on Neural Networks and Learning Systems (TNNLS)**, 2021.
+| 方法名称 | 发表期刊与年份 | 学习范式 | 训练是否需目标域数据 | 核心机制 | 局限性与本文 (`PSSD-Net`) 突破点 |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| **[`TSTnet`](https://github.com/YuxiangZhang-BIT/IEEE_TNNLS_TSTnet)** | *IEEE TNNLS 2021* | 无监督域适应 (UDA) | **需要** | 图拓扑结构对齐 | 需提前获取目标域全图数据重训，无法零样本即拍即用 |
+| **[`Gia-CFSL`](https://github.com/YuxiangZhang-BIT/IEEE_TNNLS_Gia-CFSL)** | *IEEE TNNLS 2022* | 跨域少样本学习 | **需要** (少量标注) | 图信息聚合元学习 | 仍需目标域人工采样标注 |
+| **[`SDEnet`](https://github.com/YuxiangZhang-BIT/IEEE_TIP_SDEnet)** | *IEEE TIP 2023* | **单源域泛化 (SDG)** | **不需要** | 形态学算子 + 统计均值方差交换 | 黑盒统计交换无波长散射规律；原始反射率惧怕光照缩放；长尾少数类易坍塌归零 |
+| **[`LDGnet`](https://github.com/YuxiangZhang-BIT/IEEE_TGRS_LDGnet)** | *IEEE TGRS 2023* | **单源域泛化 (SDG)** | **不需要** | CLIP 人工文本描述先验 | 依赖外部语言模型与手工文本，缺乏内部光谱物理与几何不变性 |
+| **`LLUR`** | *IEEE TIP 2024* | **单源域泛化 (SDG)** | **不需要** | 线性光照常数 + 低秩重构 | 忽略大气瑞利/米氏散射随波长的幂律衰减特性 ($\tilde{\lambda}_c^{-\gamma}$) |
+| **[`SUPnet`](https://github.com/YuxiangZhang-BIT/IEEE_TGRS_SUPnet)** | *IEEE TGRS 2026* | **单源域泛化 (SDG)** | **不需要** | 线性光谱解混丰度提示 | 解混计算开销较大，未显式利用光谱导数斜率/曲率不变性 |
+| **本文 `PSSD-Net`** | **本研究** | **单源域泛化 (SDG)** | **不需要** | **波长幂律大气散射 + 一阶/二阶光谱导数门控 + 正交解耦** | **无需外部大模型；兼具大气辐射物理规律与微分几何不变性；彻底破解跨场景少数类坍塌** |
+
+* [1] Y. Zhang, W. Li, W. Sun, R. Tao, and Q. Du, *"Single-Source Domain Expansion Network for Cross-Scene Hyperspectral Image Classification,"* **IEEE Transactions on Image Processing (TIP)**, vol. 32, pp. 1498–1512, 2023.
+* [2] Y. Zhang, W. Li, M. Zhang, S. Wang, R. Tao, and Q. Du, *"Language-Aware Domain Generalization Network for Cross-Scene Hyperspectral Image Classification,"* **IEEE Transactions on Geoscience and Remote Sensing (TGRS)**, vol. 61, pp. 1–12, 2023.
+* [3] Y. Zhang, W. Li, M. Zhang, Y. Qu, R. Tao, and H. Qi, *"Topological Structure and Semantic Information Transfer Network for Cross-Scene Hyperspectral Image Classification,"* **IEEE Transactions on Neural Networks and Learning Systems (TNNLS)**, vol. 34, no. 6, pp. 2817–2830, 2021.
+* [4] Y. Zhang, W. Li, et al., *"Spectral Unmixing-Guided Prompt Network for Cross-Domain Hyperspectral Image Classification,"* **IEEE Transactions on Geoscience and Remote Sensing (TGRS)**, 2026.
+* [5] K. Zhou, Y. Yang, Y. Qiao, and T. Xiang, *"Domain Generalization with MixStyle,"* **ICLR**, 2021.

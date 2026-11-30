@@ -52,12 +52,34 @@ Extensive experiments on three public cross-scene hyperspectral benchmarks—**H
 $$\min_{\theta, \phi} \; \mathbb{E}_{(x^t, y^t) \sim \mathcal{D}_T} \big[ \mathcal{L}_{\text{CE}}(C_\phi(F_\theta(x^t)), y^t) \big]$$
 
 ### 1.3 国内外研究现状
-围绕高光谱跨场景分类问题，国内外学者近年来的探索主要经历了两个阶段：
-1. **无监督域适应阶段（Unsupervised Domain Adaptation, UDA）**：如张宇翔等提出的拓扑结构与语义信息迁移网络（`TSTnet`, *IEEE TNNLS 2021*）及双向域适应网络（`BiDA`），通过最大均值差异（MMD）或域判别器对齐源域与目标域特征。然而，UDA 方法要求在训练阶段必须提前获取目标域的全图无标签数据并联合重训模型，无法满足机载实时巡检与未知场景即拍即用的需求。
-2. **单源域泛化阶段（Single-Source Domain Generalization, SDG）**：为彻底摆脱对目标域数据的依赖，北京理工大学李伟、张宇翔团队提出了单源域扩展网络（`SDEnet`, *IEEE TIP 2023*），首次通过编码-随机化-解码生成器与监督对比学习在单一源域上模拟扩展域样本；随后又提出了基于自适应实例归一化的风格泛化网络及引入语言先验的 `LDGnet`（*IEEE TGRS 2023*）。尽管 `SDEnet` 奠定了高光谱单源域泛化的重要基线，但仍存在三点明显局限：
-   * 其一，生成器的光谱随机化仅依赖纯统计均值/方差交换与黑盒卷积，未融入大气散射随波长变化的物理幂律规律；
-   * 其二，判别器特征提取主干仅采用浅层二维卷积直接处理原始反射率数值，对乘性光照缩放与加性程辐射偏移缺乏数学不变性；
-   * 其三，对比学习仅拉近同类样本，未显式将“环境光照干扰特征”从“地物本质特征”中正交剥离。
+围绕高光谱遥感图像分类及其跨场景迁移与泛化问题，国内外学者近年来的研究脉络可系统划分为三个演进阶段：
+
+#### 1.3.1 闭集高光谱空谱深度学习阶段
+早期的深度学习方法主要聚焦于在单一高光谱场景内部联合挖掘空间上下文与连续光谱特征。代表性工作包括三维卷积神经网络（`3D-CNN`）、混合空谱卷积网络（`HybridSN`）、深度特征融合网络（`DFFN`）以及近年来引入图卷积与自注意力机制的图卷积网络（`GCN`, Hong et al., *IEEE TGRS 2021*）、光谱 Transformer（`SpectralFormer`, *IEEE TGRS 2022*）、空谱中心注意力网络（`SSFTT`）和基于无人机高分辨率农业基准的 `WHU-Hi` 框架（Zhong et al., *RSE 2020*）。尽管上述模型在同场景闭集测试中取得了极高精度，但其高度依赖源域训练样本与测试样本独立同分布（i.i.d.）的假设。一旦测试场景发生跨地域、跨季节或跨传感器偏移，纯 Transformer 或深层卷积网络极易因记忆源域特有的背景光照噪声而发生严重的“源域过拟合（Domain Overfitting）”。
+
+#### 1.3.2 跨场景无监督域适应与少样本迁移阶段（UDA & Few-Shot Transfer）
+为缓解跨场景分布偏移，研究者首先引入了迁移学习中的无监督域适应（Unsupervised Domain Adaptation, UDA）与跨域少样本学习范式。代表性开源工作包括北京理工大学李伟、张宇翔团队提出的**拓扑结构与语义信息迁移网络（`TSTnet`, *IEEE TNNLS 2021*）**、**图信息聚合跨域少样本网络（`Gia-CFSL`, *IEEE TNNLS 2022*）**以及**双向域适应网络（`BiDA`, *IEEE TCSVT 2025*）**。这类方法通过在训练阶段同时输入源域标注数据与目标域无标签数据，利用最大均值差异（MMD）、图最优传输或对抗域判别器拉近两域特征分布。然而，UDA 方法存在一个固有的工程限制：**训练阶段必须提前获取目标域的全图数据，且每更换一个新目标区域均需重新训练网络**，无法满足机载实时巡检与未知地域“即拍即用”的业务需求。
+
+#### 1.3.3 单源域泛化与物理/多模态先验引导阶段（Single-Source Domain Generalization, SDG）
+为彻底摆脱训练期对目标域数据的依赖，近年研究前沿转向更具挑战性的**单源域泛化（SDG）**。在通用计算机视觉领域，Zhou 等提出的 **`MixStyle`（*ICLR 2021*）** 开创了在特征层混合不同样本实例均值与标准差以模拟未知域风格的先河；同时，因果与正交特征解耦理论（Orthogonal Style-Content Disentanglement, *CVPR 2022–2024*）以及机器人 Sim-to-Real 领域的物理启发式域随机化（Physics-Guided Domain Randomization）为视觉分布外（OOD）泛化提供了理论基础。
+
+在高光谱跨场景单源域泛化赛道，国内外顶尖团队近三年推出了一系列标志性工作（见表 1-1）：
+1. **单源域扩展网络（`SDEnet`, *IEEE TIP 2023* 高被引论文）**：作为该方向的开山基准，首次设计了包含空间随机化、光谱随机化与形态学先验的生成对抗扩展网络，并结合监督对比学习拉近同类样本。但 `SDEnet` 存在三处明显短板：① 生成器仅在 Mini-Batch 内做纯统计均值/方差随机交换，缺乏真实大气辐射传输物理约束；② 当源域存在严重长尾类别不平衡时，少数类在随机风格交换中极易被高占比的多数类统计量吞没，导致目标域少数类识别率归零（0.0%）；③ 判别器仅采用两层浅层二维卷积处理原始反射率幅值，对光照缩放与加性散射偏移敏感。
+2. **语言感知域泛化网络（`LDGnet`, *IEEE TGRS 2023*）**：在 `SDEnet` 基础上引入预训练 CLIP 文本编码器，通过人工编写地物外观描述文本作为语义锚点对齐视觉特征。然而，该方法依赖人工构建英文文本提示词，且自然图像预训练的 CLIP 对纳米级连续光谱诊断特征缺乏物理感知力。
+3. **光照不变与低秩重构网络（`LLUR`, *IEEE TIP 2023/2024*）**：尝试引入简单的线性乘性缩放与逐波段独立高斯白噪声模拟光照变化。但该方法对所有波段一视同仁，忽略了真实大气中瑞利/米氏散射随波长呈幂律衰减（$\tilde{\lambda}_c^{-\gamma}$，蓝光短波散射强、红外长波散射弱）的物理规律。
+4. **光谱解混引导提示网络（`SUPnet`, *IEEE TGRS 2025/2026*）**：通过高光谱混合像元解混（Spectral Unmixing）提取丰度先验引导跨域特征学习，证明了将高光谱物理机理融入域泛化是当前最新趋势。
+
+#### 表 1-1：高光谱跨场景迁移与单源域泛化代表性开源方法对比
+
+| 方法名称 | 发表期刊与年份 | 学习范式 | 训练是否需目标域数据 | 物理/先验机制 | 核心局限与本文突破点 |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| **`TSTnet`** | *IEEE TNNLS 2021* | 无监督域适应 (UDA) | **需要** | 图拓扑结构对齐 | 需提前获取目标域图像重训，无法零样本即拍即用 |
+| **`Gia-CFSL`** | *IEEE TNNLS 2022* | 跨域少样本学习 | **需要** (少量标注) | 图信息聚合元学习 | 仍需目标域人工采样标注 |
+| **`SDEnet`** | *IEEE TIP 2023* | **单源域泛化 (SDG)** | **不需要** | 形态学算子 + 统计均值方差交换 | 黑盒统计交换无波长散射规律；原始反射率惧怕光照缩放；长尾少数类易坍塌归零 |
+| **`LDGnet`** | *IEEE TGRS 2023* | **单源域泛化 (SDG)** | **不需要** | CLIP 人工文本描述先验 | 依赖外部语言模型与手工文本，缺乏内部光谱物理与几何不变性 |
+| **`LLUR`** | *IEEE TIP 2024* | **单源域泛化 (SDG)** | **不需要** | 线性光照常数 + 低秩重构 | 忽略大气瑞利/米氏散射随波长的幂律衰减特性 ($\tilde{\lambda}_c^{-\gamma}$) |
+| **`SUPnet`** | *IEEE TGRS 2026* | **单源域泛化 (SDG)** | **不需要** | 线性光谱解混丰度提示 | 解混计算开销较大，未显式利用光谱导数斜率/曲率不变性 |
+| **本文 `PSSD-Net`** | **本研究** | **单源域泛化 (SDG)** | **不需要** | **波长幂律大气散射 + 一阶/二阶光谱导数门控 + 正交解耦** | **无需外部大模型；兼具大气辐射物理规律与微分几何不变性；彻底破解跨场景少数类坍塌** |
 
 ### 1.4 本文主要贡献与章节安排
 针对上述三点局限，本文提出**物理引导域随机化与光谱形状不变表征方法（PSSD-Net）**，主要贡献包括：
@@ -257,9 +279,13 @@ $$\mathcal{L}_G = \mathcal{L}_{\text{WCE}}(G_{\text{phys}}(X_{\text{SD}})) + \la
 
 ## 参考文献 (References)
 
-[1] Zhang Y, Li W, Sun W, Tao R, Du Q. Single-source domain expansion network for cross-scene hyperspectral image classification[J]. *IEEE Transactions on Image Processing*, 2023, 32: 1498-1512.  
-[2] Zhang Y, Li W, Zhang M, Qu Y, Tao R, Qi H. Topological structure and semantic information transfer network for cross-scene hyperspectral image classification[J]. *IEEE Transactions on Neural Networks and Learning Systems*, 2021, 34(6): 2817-2830.  
-[3] Zhang Y, Li W, Zhang M, Wang S, Tao R, Du Q. Graph information aggregation cross-domain few-shot learning for hyperspectral image classification[J]. *IEEE Transactions on Neural Networks and Learning Systems*, 2022, 35(2): 1912-1925.  
-[4] Hong D, Gao L, Yao J, Zhang B, Plaza A, Chanussot J. Graph convolutional networks for hyperspectral image classification[J]. *IEEE Transactions on Geoscience and Remote Sensing*, 2021, 59(7): 5966-5978.  
-[5] Zhong Y, Hu X, Luo C, Wang X, Zhao J, Zhang L. WHU-Hi: UAV-borne hyperspectral with high spatial resolution (H2) benchmark datasets and classifier for precise crop identification based on deep convolutional neural network with CRF[J]. *Remote Sensing of Environment*, 2020, 250: 112012.  
-[6] Khosla P, Teterwak P, Wang C, Sarna A, Tian Y, Isola P, Maschinot A, Liu C, Krishnan D. Supervised contrastive learning[C]// *Advances in Neural Information Processing Systems (NeurIPS)*, 2020, 33: 18661-18673.
+[1] Zhang Y, Li W, Sun W, Tao R, Du Q. Single-source domain expansion network for cross-scene hyperspectral image classification[J]. *IEEE Transactions on Image Processing (TIP)*, 2023, 32: 1498-1512.  
+[2] Zhang Y, Li W, Zhang M, Wang S, Tao R, Du Q. Language-aware domain generalization network for cross-scene hyperspectral image classification[J]. *IEEE Transactions on Geoscience and Remote Sensing (TGRS)*, 2023, 61: 1-12.  
+[3] Zhang Y, Li W, Zhang M, Qu Y, Tao R, Qi H. Topological structure and semantic information transfer network for cross-scene hyperspectral image classification[J]. *IEEE Transactions on Neural Networks and Learning Systems (TNNLS)*, 2021, 34(6): 2817-2830.  
+[4] Zhang Y, Li W, Zhang M, Wang S, Tao R, Du Q. Graph information aggregation cross-domain few-shot learning for hyperspectral image classification[J]. *IEEE Transactions on Neural Networks and Learning Systems (TNNLS)*, 2022, 35(2): 1912-1925.  
+[5] Zhang Y, Li W, et al. Spectral unmixing-guided prompt network for cross-domain hyperspectral image classification[J]. *IEEE Transactions on Geoscience and Remote Sensing (TGRS)*, 2026.  
+[6] Zhou K, Yang Y, Qiao Y, Xiang T. Domain generalization with MixStyle[C]// *International Conference on Learning Representations (ICLR)*, 2021.  
+[7] Hong D, Gao L, Yao J, Zhang B, Plaza A, Chanussot J. Graph convolutional networks for hyperspectral image classification[J]. *IEEE Transactions on Geoscience and Remote Sensing (TGRS)*, 2021, 59(7): 5966-5978.  
+[8] Hong D, Han Z, Yao J, Gao L, Zhang B, Plaza A, Chanussot J. SpectralFormer: Rethinking hyperspectral image classification with transformers[J]. *IEEE Transactions on Geoscience and Remote Sensing (TGRS)*, 2022, 60: 1-15.  
+[9] Zhong Y, Hu X, Luo C, Wang X, Zhao J, Zhang L. WHU-Hi: UAV-borne hyperspectral with high spatial resolution (H2) benchmark datasets and classifier for precise crop identification based on deep convolutional neural network with CRF[J]. *Remote Sensing of Environment (RSE)*, 2020, 250: 112012.  
+[10] Khosla P, Teterwak P, Wang C, Sarna A, Tian Y, Isola P, Maschinot A, Liu C, Krishnan D. Supervised contrastive learning[C]// *Advances in Neural Information Processing Systems (NeurIPS)*, 2020, 33: 18661-18673.

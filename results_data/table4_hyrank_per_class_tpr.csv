@@ -1,0 +1,13 @@
+﻿Class_ID,Class_Name,Source_Dioni_Samples,Target_Loukia_Samples,Baseline_SDEnet_TPR(%),Ours_OA_Optimal_TPR(%),Ours_Balanced_TPR(%)
+1,Dense Urban Fabric,1262,206,0.0,4.37,26.7
+2,Mineral Extraction Sites,204,54,0.0,0.0,79.63
+3,Non Irrigated Arable Land,614,426,0.0,0.47,29.58
+4,Fruit Trees,150,79,0.0,0.0,0.0
+5,Olive Groves,1768,1107,0.0,1.36,25.47
+6,Coniferous Forest,361,422,0.0,0.0,9.0
+7,Dense Sclerophyllous Vegetation,5035,2996,94.89,87.35,51.54
+8,Sparse Sclerophyllous Vegetation,6374,2361,54.0,60.74,44.09
+9,Sparsely Vegetated Areas,1754,399,48.12,75.94,43.86
+10,Rocks and Sand,492,453,0.0,0.0,73.73
+11,Water,1612,1393,100.0,100.0,100.0
+12,Coastal Water,398,421,0.0,55.34,80.76

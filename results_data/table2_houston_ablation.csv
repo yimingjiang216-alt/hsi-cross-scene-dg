@@ -1,0 +1,5 @@
+﻿Experiment,use_phys_aug,use_spec_diff,use_orth_loss,Target_OA (%),Target_AA (%),Kappa (x100),C1_Grass_Healthy_TPR(%),C2_Grass_Stressed_TPR(%),C3_Trees_TPR(%),C4_Water_TPR(%),C5_Residential_TPR(%),C6_NonResidential_TPR(%),C7_Road_TPR(%)
+Exp1_Baseline,0,0,0,60.15,55.49,40.18,40.8,63.28,31.63,100.0,62.03,57.42,33.27
+Exp2_PhysAug,1,0,0,62.69,56.29,40.61,98.15,49.98,1.41,100.0,38.34,79.39,26.72
+Exp3_Phys_SpecDiff,1,1,0,63.06,56.56,40.7,68.07,52.17,27.73,100.0,27.62,78.94,34.41
+Exp4_Ours_Full,1,1,1,65.78,56.92,46.62,21.8,59.96,43.89,100.0,44.42,76.6,51.8

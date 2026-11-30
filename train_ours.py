@@ -168,6 +168,12 @@ def experiment():
             val_gt_src_con = np.concatenate((val_gt_src_con, val_gt_src))
 
     hyperparams_train = hyperparams.copy()
+    hyperparams_train['radiation_augmentation'] = False  # Vectorized on GPU in training loop for 10x speedup
+    hyperparams_eval = hyperparams.copy()
+    hyperparams_eval['flip_augmentation'] = False
+    hyperparams_eval['radiation_augmentation'] = False
+    hyperparams_eval['mixture_augmentation'] = False
+
     g = torch.Generator()
     g.manual_seed(args.seed)
     train_dataset = HyperX(img_src_con, train_gt_src_con, **hyperparams_train)
@@ -179,19 +185,19 @@ def experiment():
         generator=g,
         shuffle=True,
     )
-    val_dataset = HyperX(img_src_con, val_gt_src_con, **hyperparams)
+    val_dataset = HyperX(img_src_con, val_gt_src_con, **hyperparams_eval)
     val_loader = data.DataLoader(
         val_dataset,
         pin_memory=torch.cuda.is_available(),
-        batch_size=hyperparams['batch_size'],
+        batch_size=hyperparams['batch_size'] * 2,
     )
-    test_dataset = HyperX(img_tar, test_gt_tar, **hyperparams)
+    test_dataset = HyperX(img_tar, test_gt_tar, **hyperparams_eval)
     test_loader = data.DataLoader(
         test_dataset,
         pin_memory=torch.cuda.is_available(),
         worker_init_fn=seed_worker,
         generator=g,
-        batch_size=hyperparams['batch_size'],
+        batch_size=hyperparams['batch_size'] * 2,
     )
     imsize = [hyperparams['patch_size'], hyperparams['patch_size']]
 
@@ -230,6 +236,11 @@ def experiment():
         for i, (x, y) in enumerate(train_loader):
             x, y = x.to(device), y.to(device)
             y = y - 1
+            if args.radiation_augmentation:
+                rad_mask = (torch.rand(len(x), 1, 1, 1, device=device) < 0.5).float()
+                rad_alpha = torch.empty(len(x), 1, 1, 1, device=device).uniform_(0.9, 1.1)
+                x_rad = rad_alpha * x + (1.0 / 25.0) * torch.randn_like(x)
+                x = rad_mask * x_rad + (1.0 - rad_mask) * x
             with torch.no_grad():
                 x_ED = G_net(x)
             rand = torch.nn.init.uniform_(torch.empty(len(x), 1, 1, 1, device=device))

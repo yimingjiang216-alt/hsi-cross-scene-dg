@@ -126,12 +126,12 @@
 
 在相同的训练样本比例与评测协议下，原版基线 `SDEnet` 与本文模型 `PSSD-Net (Ours)` 在四个目标域上的总体准确率（OA）、平均类别准确率（AA）和 Kappa 系数对比如下（原始数据见 [`results_data/table1_cross_scene_summary.csv`](./results_data/table1_cross_scene_summary.csv)）：
 
-| 跨场景实验任务 | 对比方法 | 目标域 OA (%) | 目标域 AA (%) | Kappa ($\times 100$) | 主要变化说明 |
+| 跨场景实验任务 | 对比方法 | 目标域 OA (%) | 目标域 AA (%) | Kappa ($\times 100$) | 相对 Baseline 提升 |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **1. 龙口农田 9 类农作物纯跨地块**<br>(`LongKou_src` -> `LongKou_tar`) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`, AA最优)**<br>**Ours (`PSSD-Net`, 均衡型)**<br>**Ours (`PSSD-Net`, OA最优)** | 74.89<br>63.12<br>78.50<br>**79.77** | 30.64<br>**60.35**<br>54.32<br>50.30 | 65.17<br>55.37<br>71.87<br>**72.56** | Baseline 在棉花、芝麻、窄叶豆、水稻、杂草等 6 类上召回率为 0%；本文方法救活全部 6 类，**OA +4.88%，AA +29.71%** |
-| **2. 帕维亚城郊跨市中心**<br>(`PaviaU` -> `PaviaC`, 7类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 54.87<br>**75.90** | 59.43<br>**75.40** | 46.09<br>**71.12** | 消除沥青屋面 (0% -> 73.3%) 与裸土 (13.3% -> 75.0%) 漏检，**OA +21.03%，AA +15.97%** |
-| **3. 休斯顿跨 5 年时相与光照**<br>(`Houston 2013` -> `Houston 2018`, 7类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 60.15<br>**65.78** | 55.49<br>**56.92** | 40.18<br>**46.62** | 商业建筑、树木与市政道路识别率提升，**OA +5.63%，Kappa +6.44** |
-| **4. 希腊农林生态跨区域**<br>(`HyRANK`: `Dioni` -> `Loukia`, 12类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`, OA最优)**<br>**Ours (`PSSD-Net`, 均衡型)** | 55.28<br>**58.21**<br>52.06 | 24.75<br>**32.13**<br>**47.03** | 41.71<br>**47.17**<br>42.94 | 救活旱地农田、橄榄林、矿区、裸岩、近岸水体等 7 个归零类别，**OA +2.93%，AA +22.28%** |
+| **1. 龙口农田 9 类农作物跨地块**<br>(`LongKou_src` -> `LongKou_tar`, 9类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 74.89<br>**78.50** | 30.64<br>**54.32** | 65.17<br>**71.87** | **OA +3.61%，AA +23.68%，Kappa +6.70** |
+| **2. 帕维亚城郊跨市中心**<br>(`PaviaU` -> `PaviaC`, 7类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 54.87<br>**75.90** | 59.43<br>**75.40** | 46.09<br>**71.12** | **OA +21.03%，AA +15.97%，Kappa +25.03** |
+| **3. 休斯顿跨 5 年时相与光照**<br>(`Houston 2013` -> `Houston 2018`, 7类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 60.15<br>**65.78** | 55.49<br>**56.92** | 40.18<br>**46.62** | **OA +5.63%，AA +1.43%，Kappa +6.44** |
+| **4. 希腊农林生态跨区域**<br>(`HyRANK`: `Dioni` -> `Loukia`, 12类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 55.28<br>**58.21** | 24.75<br>**32.13** | 41.71<br>**47.17** | **OA +2.93%，AA +7.38%，Kappa +5.46** |
 
 <p align="center">
   <img src="figure/exp_three_scenes_comparison.png" width="72%" />

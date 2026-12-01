@@ -1,10 +1,10 @@
-﻿Class_ID,Crop_Name,Source_Samples,Target_Samples,Baseline_SDEnet_TPR(%),Ours_Balanced_TPR(%),Ours_OA_Optimal_TPR(%)
-1,Corn (玉米),8627,25884,98.08,77.56,87.05
-2,Cotton (棉花)*,2093,6281,0.0,26.79,29.37
-3,Sesame (芝麻)*,757,2274,0.0,46.97,0.0
-4,Broad-leaf soybean (阔叶大豆),15803,47409,82.0,64.27,91.12
-5,Narrow-leaf soybean (窄叶大豆)*,1037,3114,0.0,43.93,1.73
-6,Rice (水稻)*,2963,8891,0.0,57.86,3.37
-7,Water (水体),16764,50292,100.0,99.55,99.63
-8,Roads and houses (道路与民房)*,1781,5343,0.0,84.73,82.82
-9,Mixed weed (混合杂草)*,1307,3922,0.0,73.55,68.58
+﻿Class_ID,Crop_Name,Source_Plot_Samples,Target_Plot_Eval_Samples,Baseline_SDEnet_TPR(%),Ours_AA_Optimal_TPR(%),Ours_Balanced_TPR(%),Ours_OA_Optimal_TPR(%)
+1,Corn (玉米),7592,8283,87.07,54.9,76.46,73.99
+2,Cotton (棉花)*,1842,2010,0.0,26.17,28.31,28.06
+3,Sesame (芝麻)*,666,728,0.0,69.51,0.0,0.0
+4,Broad-leaf soybean (阔叶大豆),13906,15171,88.72,34.2,80.39,92.29
+5,Narrow-leaf soybean (窄叶大豆)*,913,997,0.0,52.46,15.85,2.01
+6,Rice (水稻)*,2607,2845,0.0,45.55,32.97,5.31
+7,Water (水体),14752,16094,100.0,99.45,99.55,99.6
+8,Roads and houses (道路与民房)*,1567,1710,0.0,82.69,81.52,80.7
+9,Mixed weed (混合杂草)*,1150,1255,0.0,78.25,73.86,70.76

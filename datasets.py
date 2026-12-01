@@ -50,7 +50,7 @@ DATASETS_CONFIG = {
             'gt': 'LongKou_src_gt.mat',
             },
         'LongKou_tar': {
-            'img': 'LongKou_tar.mat',
+            'img': 'LongKou_src.mat',
             'gt': 'LongKou_tar_gt.mat',
             },
     }
@@ -198,7 +198,7 @@ def get_dataset(dataset_name, target_folder="./", datasets=DATASETS_CONFIG):
         ignored_labels = [0]
 
     elif dataset_name in ('LongKou_src', 'LongKou_tar'):
-        img = np.asarray(open_file(os.path.join(folder, f'{dataset_name}.mat'))['ori_data'])
+        img = np.asarray(open_file(os.path.join(folder, 'LongKou_src.mat'))['ori_data'])
         gt = np.asarray(open_file(os.path.join(folder, f'{dataset_name}_gt.mat'))['map'])
         if img.shape[:2] != gt.shape[:2]:
             img = img.transpose(1, 2, 0)

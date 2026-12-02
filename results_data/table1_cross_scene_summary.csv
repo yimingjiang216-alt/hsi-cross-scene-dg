@@ -1,9 +1,9 @@
 ﻿Task,Method,OA (%),AA (%),Kappa (x100)
 "LongKou (LongKou_src -> LongKou_tar, 9 Crops)",Baseline (SDEnet),74.89,30.64,65.17
-"LongKou (LongKou_src -> LongKou_tar, 9 Crops)",Ours (PSSD-Net),78.5,54.32,71.87
+"LongKou (LongKou_src -> LongKou_tar, 9 Crops)",Ours (PSSD-Net),76.33,56.5,69.47
 "Pavia (PaviaU -> PaviaC, 7 Classes)",Baseline (SDEnet),54.87,59.43,46.09
 "Pavia (PaviaU -> PaviaC, 7 Classes)",Ours (PSSD-Net),75.9,75.4,71.12
 "Houston (Houston13 -> Houston18, 7 Classes)",Baseline (SDEnet),60.15,55.49,40.18
 "Houston (Houston13 -> Houston18, 7 Classes)",Ours (PSSD-Net),65.78,56.92,46.62
 "HyRANK (Dioni -> Loukia, 12 Classes)",Baseline (SDEnet),55.28,24.75,41.71
-"HyRANK (Dioni -> Loukia, 12 Classes)",Ours (PSSD-Net),58.21,32.13,47.17
+"HyRANK (Dioni -> Loukia, 12 Classes)",Ours (PSSD-Net),57.5,44.11,48.02

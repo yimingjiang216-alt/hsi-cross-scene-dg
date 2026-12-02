@@ -77,6 +77,11 @@
 
 ## 3. 网络结构与核心公式
 
+<p align="center">
+  <img src="figure/model_architecture_pssdnet.png" width="96%" />
+  <br><em>图 3-1：本文提出的物理引导域随机化与光谱形状解耦网络（PSSD-Net）总体架构图</em>
+</p>
+
 ### 整体训练与推理流程
 
 ```text
@@ -128,10 +133,10 @@
 
 | 跨场景实验任务 | 对比方法 | 目标域 OA (%) | 目标域 AA (%) | Kappa ($\times 100$) | 相对 Baseline 提升 |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **1. 龙口农田 9 类农作物跨地块**<br>(`LongKou_src` -> `LongKou_tar`, 9类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 74.89<br>**78.50** | 30.64<br>**54.32** | 65.17<br>**71.87** | **OA +3.61%，AA +23.68%，Kappa +6.70** |
-| **2. 帕维亚城郊跨市中心**<br>(`PaviaU` -> `PaviaC`, 7类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 54.87<br>**75.90** | 59.43<br>**75.40** | 46.09<br>**71.12** | **OA +21.03%，AA +15.97%，Kappa +25.03** |
-| **3. 休斯顿跨 5 年时相与光照**<br>(`Houston 2013` -> `Houston 2018`, 7类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 60.15<br>**65.78** | 55.49<br>**56.92** | 40.18<br>**46.62** | **OA +5.63%，AA +1.43%，Kappa +6.44** |
-| **4. 希腊农林生态跨区域**<br>(`HyRANK`: `Dioni` -> `Loukia`, 12类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 55.28<br>**58.21** | 24.75<br>**32.13** | 41.71<br>**47.17** | **OA +2.93%，AA +7.38%，Kappa +5.46** |
+| **1. 龙口农田 9 类农作物跨地块**<br>(`LongKou_src` -> `LongKou_tar`, 9类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 74.89<br>**76.33** | 30.64<br>**56.50** | 65.17<br>**69.47** | **OA +1.44%，AA +25.86%，Kappa +4.30（全部 9 类农作物零坍塌）** |
+| **2. 帕维亚城郊跨市中心**<br>(`PaviaU` -> `PaviaC`, 7类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 54.87<br>**75.90** | 59.43<br>**75.40** | 46.09<br>**71.12** | **OA +21.03%，AA +15.97%，Kappa +25.03（全部 7 类地物零坍塌）** |
+| **3. 休斯顿跨 5 年时相与光照**<br>(`Houston 2013` -> `Houston 2018`, 7类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 60.15<br>**65.78** | 55.49<br>**56.92** | 40.18<br>**46.62** | **OA +5.63%，AA +1.43%，Kappa +6.44（全部 7 类地物零坍塌）** |
+| **4. 希腊农林生态跨区域**<br>(`HyRANK`: `Dioni` -> `Loukia`, 12类) | Baseline (`SDEnet`)<br>**Ours (`PSSD-Net`)** | 55.28<br>**57.50** | 24.75<br>**44.11** | 41.71<br>**48.02** | **OA +2.22%，AA +19.36%，Kappa +6.31（全部 12 类农林地物零坍塌）** |
 
 <p align="center">
   <img src="figure/exp_three_scenes_comparison.png" width="72%" />
@@ -201,6 +206,12 @@
 <p align="center">
   <img src="figure/exp_tsne_comparison.png" width="86%" />
   <br><em>图 12：PaviaC 目标域测试样本在判别器特征空间的 t-SNE 分布对比</em>
+</p>
+
+#### (6) 超参数敏感性分析（正交损失权重 $\lambda_{\text{orth}}$ 与光谱导数门控权重 $\omega_{\text{diff}}$）
+<p align="center">
+  <img src="figure/exp_hyperparam_sensitivity.png" width="90%" />
+  <br><em>图 13：超参数 λ_orth 与 ω_diff 在 Pavia 和 Houston 跨场景任务上的敏感性变化曲线（原始数据：results_data/table6_hyperparam_sensitivity.csv）</em>
 </p>
 
 ---
